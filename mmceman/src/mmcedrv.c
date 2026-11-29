@@ -1,6 +1,7 @@
 #include <intrman.h>
 #include <stdio.h>
 #include <string.h>
+#include <errno.h>
 #include <sysclib.h>
 
 #include "ioplib.h"
@@ -344,6 +345,70 @@ int mmcedrv_lseek(int fd, int offset, int whence)
     return position;
 }
 
+
+int mmcedrv_open(char *name, int flags, int mode)
+{
+    int res;
+
+    u8 wrbuf[0x5];
+    u8 rdbuf[0x3];
+
+    DPRINTF("%s unit: %i name: %s flags: 0x%x\n", __func__, mmce_sio2_get_port(), name, flags);
+
+    u8 packed_flags = 0;
+    u8 filename_len = strlen(name) + 1;
+
+    packed_flags  = (flags & 3) - 1;        //O_RDONLY, O_WRONLY, O_RDWR
+    packed_flags |= (flags & 0x100) >> 5;   //O_APPEND
+    packed_flags |= (flags & 0xE00) >> 4;   //O_CREATE, O_TRUNC, O_EXCL
+
+    wrbuf[0x0] = MMCE_ID;                //Identifier
+    wrbuf[0x1] = MMCE_CMD_FS_OPEN;       //Command
+    wrbuf[0x2] = MMCE_RESERVED;          //Reserved
+    wrbuf[0x3] = packed_flags;           //8 bit packed flags
+    wrbuf[0x4] = 0xff;
+
+    mmce_sio2_lock(); //Lock SIO2 for transfer
+
+    //Packet #1: Command and flags
+    res = mmce_sio2_tx_rx_pio(0x5, 0x2, wrbuf, rdbuf, &timeout_1s);
+    if (res == -1) {
+        DPRINTF("%s ERROR: P1 - Timedout waiting for /ACK\n", __func__);
+        mmce_sio2_unlock();
+        return -ETIMEDOUT;
+    }
+
+    if (rdbuf[0x1] != MMCE_REPLY_CONST) {
+        DPRINTF("%s ERROR: Invalid response from card. Got 0x%x, Expected 0x%x\n", __func__, rdbuf[0x1], MMCE_REPLY_CONST);
+        mmce_sio2_unlock();
+        return -EINVAL;
+    }
+
+    //Packet #2: Filename
+    res = mmce_sio2_tx_rx_pio(filename_len, 0x0, name, NULL, &timeout_1s);
+    if (res == -1) {
+        DPRINTF("%s ERROR: P2 - Timedout waiting for /ACK\n", __func__);
+        mmce_sio2_unlock();
+        return -ETIMEDOUT;
+    }
+
+    //Packet #3 - File descriptor
+    res = mmce_sio2_tx_rx_pio(0x0, 0x3, wrbuf, rdbuf, &timeout_1s);
+    mmce_sio2_unlock();
+    if (res == -1) {
+        DPRINTF("%s ERROR: P3 - Timedout waiting for /ACK\n", __func__);
+        return -ETIMEDOUT;
+    }
+
+    if (rdbuf[0x1] != 0xff) {
+        DPRINTF("%s Opened fd: %i\n", __func__, rdbuf[0x1]);
+        return rdbuf[0x1];
+    }
+
+    DPRINTF("%s ERROR: Got bad fd: %i\n", __func__, rdbuf[0x1]);
+    return -EBADFD;
+}
+
 //For OPL, called through CDVDMAN Device
 void mmcedrv_config_set(int setting, int value)
 {
@@ -400,6 +465,7 @@ int __start(int argc, char *argv[])
 
     return MODULE_RESIDENT_END;
 }
+
 
 int __stop(int argc, char *argv[])
 {

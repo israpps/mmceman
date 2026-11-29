@@ -1,12 +1,3 @@
-void _retonly(void) {}
-
-int _ret0(void) {
-    return 0;
-}
-
-int _dummy(void) {
-    return 1;
-}
 
 DECLARE_EXPORT_TABLE(mmcedrv, 1, 1)
     DECLARE_EXPORT(_retonly) // 0
@@ -21,3 +12,13 @@ DECLARE_EXPORT_TABLE(mmcedrv, 1, 1)
     DECLARE_EXPORT(mmcedrv_lseek)
     DECLARE_EXPORT(mmcedrv_open) // 10
 END_EXPORT_TABLE
+
+void _retonly(void) {}
+
+int _ret0(void) {
+    return 0;
+}
+
+int _dummy(void) {
+    return 1;
+}
