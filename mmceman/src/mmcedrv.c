@@ -73,19 +73,19 @@ s64 mmcedrv_get_size(int fd)
     return position;
 }
 
-int mmcedrv_read_sector(int fd, u32 sector, u32 count, void *buffer)
+int mmcedrv_read_sector(int fd, u32 sector, u32 count, void *buffer, u8 secsize)
 {
     int res;
     int sectors_read = 0;
-
+    u8 sectorsize = secsize;
     u8 wrbuf[0xB];
     u8 rdbuf[0xB];
 
-    DPRINTF("%s fd: %i, starting sector: %i, count: %i\n", __func__, fd, sector, count);
+    DPRINTF("%s fd: %i, starting sector: %i, count: %i, secsize: %X\n", __func__, fd, sector, count, secsize);
 
     wrbuf[0x0] = MMCE_ID;                   //Identifier
     wrbuf[0x1] = MMCE_CMD_FS_READ_SECTOR;   //Command
-    wrbuf[0x2] = MMCE_RESERVED;             //Reserved
+    wrbuf[0x2] = sectorsize;                //Reserved
     wrbuf[0x3] = fd;                        //File Descriptor
 
     wrbuf[0x4] = (sector & 0x00FF0000) >> 16;
@@ -110,6 +110,12 @@ int mmcedrv_read_sector(int fd, u32 sector, u32 count, void *buffer)
 
     if (rdbuf[0x1] != MMCE_REPLY_CONST) {
         DPRINTF("%s ERROR: Invalid response from card. Got 0x%x, Expected 0x%x\n", __func__, rdbuf[0x1], MMCE_REPLY_CONST);
+        mmce_sio2_unlock();
+        return -1;
+    }
+
+    if (sectorsize == MMCE_SECTORSIZE_ATAD && sectorsize != rdbuf[0x2]) {
+        DPRINTF("%s ERROR: P1 - device does not support this sectorsize for read %02X\n", __func__, rdbuf[0x3]);
         mmce_sio2_unlock();
         return -1;
     }

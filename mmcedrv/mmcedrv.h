@@ -5,7 +5,7 @@
 
 
 extern s64 mmcedrv_get_size(int fd);
-extern s64 mmcedrv_read_sector(int fd, void *buf, s64 count);
+extern s64 mmcedrv_read_sector(int fd, void *buf, s64 count, u8 sectorsize);
 extern void mmcedrv_config_set(int setting, int value);
 extern s64 mmcedrv_read(int fd, void *buf, s64 count);
 extern s64 mmcedrv_write(int fd, const void *buf, s64 count);

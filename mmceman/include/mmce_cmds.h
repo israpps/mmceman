@@ -46,6 +46,13 @@ enum mmce_cmds_ioctl {
     MMCE_CMD_IOCTL_GET_FD = 0x80,
 };
 
+enum mmce_sectorsizes {
+    MMCE_SECTORSIZE_CDVD = 0x00,
+    MMCE_SECTORSIZE_ATAD = 0x01,
+
+    MMCE_SECTORSIZE_CDVD_LEGACY = MMCE_RESERVED,
+};
+
 //Called through devctl
 int mmce_cmd_ping(void);
 int mmce_cmd_get_status(void);
